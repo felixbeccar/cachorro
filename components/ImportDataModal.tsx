@@ -118,7 +118,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   content: {
+    flex: 1,
     paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
   },
   hint: {
     color: colors.textMuted,
@@ -138,7 +140,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   textArea: {
-    minHeight: 160,
+    flex: 1,
     textAlignVertical: 'top',
   },
   errorText: {
