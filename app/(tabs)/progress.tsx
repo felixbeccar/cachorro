@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
 import { GymIntelligenceCard } from '../../components/GymIntelligenceCard';
+import { ImportDataModal } from '../../components/ImportDataModal';
 import { MuscleBalanceChart } from '../../components/MuscleBalanceChart';
 import { ProgressChart } from '../../components/ProgressChart';
 import { getExerciseById } from '../../src/data/exercises';
@@ -19,6 +20,7 @@ import {
   getTotalVolumeSince,
   listSessions,
 } from '../../src/db/queries';
+import { exportAllData } from '../../src/logic/dataTransfer';
 import { computeMuscleGroupCounts, computeWeeklyStreak, daysAgoISO } from '../../src/logic/stats';
 import { colors, radius, spacing } from '../../src/theme';
 import { EFFORT_LABEL, ExerciseHistoryPoint, MuscleGroup, SessionRow } from '../../src/types';
@@ -39,22 +41,23 @@ export default function ProgressScreen() {
   const [volumeInWindow, setVolumeInWindow] = useState(0);
   const [weeklyStreak, setWeeklyStreak] = useState(0);
   const [muscleGroupCounts, setMuscleGroupCounts] = useState<Record<MuscleGroup, number> | null>(null);
+  const [importModalVisible, setImportModalVisible] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      const allSessions = listSessions();
-      const ids = getLoggedExerciseIds();
-      setSessions(allSessions);
-      setExerciseIds(ids);
-      setSelectedExerciseId((prev) => prev ?? ids[0] ?? null);
+  const reloadDashboard = useCallback(() => {
+    const allSessions = listSessions();
+    const ids = getLoggedExerciseIds();
+    setSessions(allSessions);
+    setExerciseIds(ids);
+    setSelectedExerciseId((prev) => (prev && ids.includes(prev) ? prev : ids[0] ?? null));
 
-      const since = daysAgoISO(DASHBOARD_WINDOW_DAYS);
-      setSessionsInWindow(getSessionCountSince(since));
-      setVolumeInWindow(getTotalVolumeSince(since));
-      setWeeklyStreak(computeWeeklyStreak(getAllSessionDates()));
-      setMuscleGroupCounts(computeMuscleGroupCounts(getExerciseIdsSince(since)));
-    }, [])
-  );
+    const since = daysAgoISO(DASHBOARD_WINDOW_DAYS);
+    setSessionsInWindow(getSessionCountSince(since));
+    setVolumeInWindow(getTotalVolumeSince(since));
+    setWeeklyStreak(computeWeeklyStreak(getAllSessionDates()));
+    setMuscleGroupCounts(computeMuscleGroupCounts(getExerciseIdsSince(since)));
+  }, []);
+
+  useFocusEffect(reloadDashboard);
 
   useFocusEffect(
     useCallback(() => {
@@ -82,22 +85,27 @@ export default function ProgressScreen() {
         style: 'destructive',
         onPress: () => {
           deleteSession(sessionId);
-          setSessions(listSessions());
           setExpandedSessionId((prev) => (prev === sessionId ? null : prev));
-          const ids = getLoggedExerciseIds();
-          setExerciseIds(ids);
-          const nextSelected = selectedExerciseId && ids.includes(selectedExerciseId) ? selectedExerciseId : ids[0] ?? null;
-          setSelectedExerciseId(nextSelected);
-          setHistory(nextSelected ? getExerciseHistory(nextSelected) : []);
-
-          const since = daysAgoISO(DASHBOARD_WINDOW_DAYS);
-          setSessionsInWindow(getSessionCountSince(since));
-          setVolumeInWindow(getTotalVolumeSince(since));
-          setWeeklyStreak(computeWeeklyStreak(getAllSessionDates()));
-          setMuscleGroupCounts(computeMuscleGroupCounts(getExerciseIdsSince(since)));
+          reloadDashboard();
+          setHistory((prev) => (selectedExerciseId ? getExerciseHistory(selectedExerciseId) : prev));
         },
       },
     ]);
+  }
+
+  async function handleExportData() {
+    const json = exportAllData();
+    try {
+      await Share.share({ message: json });
+    } catch {
+      // User cancelled the share sheet — nothing to do.
+    }
+  }
+
+  function handleImported() {
+    reloadDashboard();
+    if (selectedExerciseId) setHistory(getExerciseHistory(selectedExerciseId));
+    Alert.alert('Imported', "Your history from the old phone is here now.");
   }
 
   async function handleShareVoiceLog() {
@@ -193,6 +201,20 @@ export default function ProgressScreen() {
         <Text style={styles.shareButtonText}>Share voice command log</Text>
       </Pressable>
 
+      <Text style={styles.sectionTitle}>Move to a new phone</Text>
+      <Text style={styles.sectionCaption}>
+        Everything lives only on this device — export your workout history here, then paste it into Import on
+        the new phone.
+      </Text>
+      <Pressable style={styles.shareButton} onPress={handleExportData}>
+        <Ionicons name="share-outline" size={16} color={colors.primary} />
+        <Text style={styles.shareButtonText}>Export all data</Text>
+      </Pressable>
+      <Pressable style={styles.shareButton} onPress={() => setImportModalVisible(true)}>
+        <Ionicons name="download-outline" size={16} color={colors.primary} />
+        <Text style={styles.shareButtonText}>Import data</Text>
+      </Pressable>
+
       <Text style={styles.sectionTitle}>Recent sessions</Text>
       {sessions.length === 0 ? (
         <Text style={styles.emptyText}>No sessions logged yet.</Text>
@@ -217,6 +239,12 @@ export default function ProgressScreen() {
           );
         })
       )}
+
+      <ImportDataModal
+        visible={importModalVisible}
+        onClose={() => setImportModalVisible(false)}
+        onImported={handleImported}
+      />
     </ScrollView>
   );
 }
