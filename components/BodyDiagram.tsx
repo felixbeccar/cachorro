@@ -1,8 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Rect } from 'react-native-svg';
+import Body, { ExtendedBodyPart, Slug } from 'react-native-body-highlighter';
 
 import { colors, spacing } from '../src/theme';
 import { MuscleGroup } from '../src/types';
+
+const MUSCLE_GROUP_SLUGS: Record<MuscleGroup, Slug[]> = {
+  chest: ['chest'],
+  back: ['upper-back', 'lower-back', 'trapezius'],
+  shoulders: ['deltoids'],
+  legs: ['quadriceps', 'hamstring', 'calves', 'adductors', 'tibialis'],
+  glutes: ['gluteal'],
+  core: ['abs', 'obliques'],
+  arms: ['biceps', 'triceps', 'forearm'],
+};
+
+const ALL_GROUPS = Object.keys(MUSCLE_GROUP_SLUGS) as MuscleGroup[];
 
 interface FigureProps {
   side: 'front' | 'back';
@@ -10,32 +22,23 @@ interface FigureProps {
   height?: number;
 }
 
-/** Shared body outline used by both the last/next comparison diagram and the single-session report. */
+/** Shared anatomical body outline used by both the last/next comparison diagram and the single-session report. */
 export function MuscleFigure({ side, colorOf, height = 200 }: FigureProps) {
+  const data: ExtendedBodyPart[] = ALL_GROUPS.flatMap((group) =>
+    MUSCLE_GROUP_SLUGS[group].map((slug) => ({ slug, color: colorOf(group) }))
+  );
+
   return (
     <View style={styles.figureColumn}>
-      <Svg width="100%" height={height} viewBox="0 0 100 220">
-        <Circle cx={50} cy={14} r={12} fill={colors.cardAlt} />
-        <Rect x={44} y={24} width={12} height={10} fill={colors.cardAlt} />
-        <Rect x={32} y={92} width={15} height={90} rx={7} fill={colorOf('legs')} />
-        <Rect x={53} y={92} width={15} height={90} rx={7} fill={colorOf('legs')} />
-        <Circle cx={26} cy={38} r={9} fill={colorOf('shoulders')} />
-        <Circle cx={74} cy={38} r={9} fill={colorOf('shoulders')} />
-        <Rect x={10} y={40} width={13} height={58} rx={6} fill={colorOf('arms')} />
-        <Rect x={77} y={40} width={13} height={58} rx={6} fill={colorOf('arms')} />
-        {side === 'front' ? (
-          <>
-            <Rect x={30} y={84} width={40} height={12} rx={4} fill={colors.cardAlt} />
-            <Rect x={30} y={34} width={40} height={26} rx={10} fill={colorOf('chest')} />
-            <Rect x={34} y={60} width={32} height={26} rx={8} fill={colorOf('core')} />
-          </>
-        ) : (
-          <>
-            <Rect x={30} y={34} width={40} height={40} rx={10} fill={colorOf('back')} />
-            <Rect x={31} y={82} width={38} height={22} rx={9} fill={colorOf('glutes')} />
-          </>
-        )}
-      </Svg>
+      <Body
+        data={data}
+        side={side}
+        scale={height / 400}
+        gender="male"
+        border={colors.border}
+        defaultFill={colors.cardAlt}
+        defaultStroke="none"
+      />
       <Text style={styles.figureLabel}>{side === 'front' ? 'Front' : 'Back'}</Text>
     </View>
   );

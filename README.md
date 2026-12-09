@@ -120,6 +120,10 @@ On the Today tab — first load of the day, tapping Regenerate, or any voice com
 
 Most exercises show a start/finish demo photo (`src/data/exerciseImages.ts` maps exercise id → two `require()`d JPGs in `assets/exercises/`), sourced from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), a public-domain (Unlicense) exercise dataset — no scraping, no licensing risk. 48 of 63 exercises have one as of this writing; the rest (mostly the osteopath rehab bank — things like clamshells, bird-dog, and Cossack stretch just aren't in that dataset) have no close match and go without a photo. To add one: drop `<id>-0.jpg` and `<id>-1.jpg` (~480px wide) into `assets/exercises/` and add a line to `EXERCISE_IMAGES`.
 
+### Muscle diagrams
+
+The front/back body outlines (Today tab's session report, Plan tab's last/next comparison) come from [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter) (MIT), an SVG anatomical body component. `components/BodyDiagram.tsx` maps the app's 7 muscle groups (`chest`, `back`, `shoulders`, `legs`, `glutes`, `core`, `arms`) onto its finer-grained slugs (e.g. `legs` → quadriceps/hamstring/calves/adductors/tibialis) and colors them via the same `colorOf` logic as before. It only depends on `react-native-svg`, already in the project, so it ships over OTA with no native rebuild.
+
 ### Moving to a new phone
 
 Everything lives in local SQLite with no cloud sync, so a new phone starts empty. On the Progress tab, **Export all data** (`src/logic/dataTransfer.ts`) bundles finished session history + the weekly schedule into one JSON blob and opens the share sheet — email it to yourself, AirDrop it, or paste it into Notes, whatever's easiest to get onto the new phone. There, **Import data** takes a pasted blob and recreates each session fresh (new local ids, so this is safe to run on an empty phone but will duplicate sessions if run twice). The Anthropic API key doesn't transfer either way — it's in the Keychain, not the database — just re-add it via **Manage API key** on the new phone.
