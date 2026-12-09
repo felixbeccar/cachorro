@@ -28,6 +28,7 @@ export const EXERCISES: Exercise[] = [
   { id: 'romanian-deadlift', name: 'Romanian Deadlift', muscleGroups: ['legs', 'glutes', 'back'], equipment: 'Barbell', defaultSets: 3, defaultReps: '8-10' },
   { id: 'walking-lunge', name: 'Walking Lunge', muscleGroups: ['legs', 'glutes'], equipment: 'Dumbbell', defaultSets: 3, defaultReps: '10-12 / leg' },
   { id: 'leg-curl', name: 'Seated Leg Curl', muscleGroups: ['legs'], equipment: 'Machine', defaultSets: 3, defaultReps: '10-12' },
+  { id: 'standing-leg-curl-cable', name: 'Standing Cable Leg Curl', muscleGroups: ['legs'], equipment: 'Cable', defaultSets: 3, defaultReps: '10-12 / leg' },
   { id: 'leg-extension', name: 'Leg Extension', muscleGroups: ['legs'], equipment: 'Machine', defaultSets: 3, defaultReps: '12-15' },
   { id: 'calf-raise', name: 'Standing Calf Raise', muscleGroups: ['legs'], equipment: 'Machine / Dumbbell', defaultSets: 3, defaultReps: '12-20' },
   { id: 'seated-calf-raise', name: 'Seated Calf Raise', muscleGroups: ['legs'], equipment: 'Machine', defaultSets: 3, defaultReps: '12-20' },
