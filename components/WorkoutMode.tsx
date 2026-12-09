@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
@@ -212,6 +212,16 @@ export function WorkoutMode() {
     return () => clearInterval(id);
   }, [sessionStartedAt, sessionFinished]);
 
+  // Autosave: typed weights/reps otherwise only reach disk at a checkpoint (done/effort/finish),
+  // so an edit right before the app gets closed could be lost even though the row already exists.
+  useEffect(() => {
+    if (sessionId == null) return;
+    const timer = setTimeout(() => {
+      safePersist(sessionId, routine, setsByExercise, effortByExercise);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [sessionId, routine, setsByExercise, effortByExercise]);
+
   const previousLogByExercise = useMemo(() => {
     const map: Record<string, PreviousExerciseLog | null> = {};
     for (const pick of routine) {
@@ -331,13 +341,13 @@ export function WorkoutMode() {
   function handleToggleDone(exerciseId: string) {
     setDoneByExercise((prev) => ({ ...prev, [exerciseId]: !prev[exerciseId] }));
     // Checkpoint: marking an exercise done is a natural "save what I've got" moment mid-session.
-    if (sessionId != null) persistSnapshot(sessionId, routine, setsByExercise, effortByExercise);
+    if (sessionId != null) safePersist(sessionId, routine, setsByExercise, effortByExercise);
   }
 
   function handleSetEffort(exerciseId: string, effort: EffortLevel) {
     const next = { ...effortByExercise, [exerciseId]: effortByExercise[exerciseId] === effort ? null : effort };
     setEffortByExercise(next);
-    if (sessionId != null) persistSnapshot(sessionId, routine, setsByExercise, next);
+    if (sessionId != null) safePersist(sessionId, routine, setsByExercise, next);
   }
 
   function handleApplyVoiceLog(entries: { exercise: Exercise; sets: { weightKg: number | null; reps: number | null }[] }[]) {
@@ -425,18 +435,51 @@ export function WorkoutMode() {
     );
   }
 
+  /**
+   * A write failure here used to throw silently out of a Pressable's onPress — React Native
+   * swallows that in production instead of showing anything, so a bad save looked like a dead
+   * button. Routing every DB write through this makes a failure visible and tells you nothing
+   * else was lost.
+   */
+  function safePersist(
+    id: number,
+    r: RoutinePick[],
+    sets: Record<string, SetEntry[]>,
+    effort: Record<string, EffortLevel | null>
+  ): boolean {
+    try {
+      persistSnapshot(id, r, sets, effort);
+      return true;
+    } catch (error) {
+      console.error('Failed to save session progress', error);
+      Alert.alert(
+        'Could not save',
+        `Your last change may not have saved. Nothing else was lost — try again.\n\n${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return false;
+    }
+  }
+
   function handleStartSession() {
     const nowISO = new Date().toISOString();
     let id = sessionId;
-    if (id == null) {
-      id = createSession(todayISO(), nowISO);
-      setSessionId(id);
-    } else {
-      startSession(id, nowISO);
+    try {
+      if (id == null) {
+        id = createSession(todayISO(), nowISO);
+        setSessionId(id);
+      } else {
+        startSession(id, nowISO);
+      }
+    } catch (error) {
+      console.error('Failed to start session', error);
+      Alert.alert('Could not start session', error instanceof Error ? error.message : String(error));
+      return;
     }
     // Write the routine immediately, not just at Finish — otherwise the app being killed
     // mid-workout leaves a session row with no exercises, and resuming loses everything.
-    persistSnapshot(id, routine, setsByExercise, effortByExercise);
+    if (!safePersist(id, routine, setsByExercise, effortByExercise)) return;
     setSessionStartedAt(new Date(nowISO).getTime());
     setNow(Date.now());
     setSessionFinished(false);
@@ -445,19 +488,42 @@ export function WorkoutMode() {
   function handleSave() {
     let id = sessionId;
     const nowISO = new Date().toISOString();
-    if (id == null) {
-      id = createSession(todayISO(), nowISO);
-      setSessionId(id);
-      setSessionStartedAt(new Date(nowISO).getTime());
+    try {
+      if (id == null) {
+        id = createSession(todayISO(), nowISO);
+        setSessionId(id);
+        setSessionStartedAt(new Date(nowISO).getTime());
+      }
+    } catch (error) {
+      console.error('Failed to create session', error);
+      Alert.alert('Could not save', error instanceof Error ? error.message : String(error));
+      return;
     }
-    persistSnapshot(id, routine, setsByExercise, effortByExercise);
-    finishSession(id, nowISO);
+    if (!safePersist(id, routine, setsByExercise, effortByExercise)) return;
+    try {
+      finishSession(id, nowISO);
+    } catch (error) {
+      console.error('Failed to mark session finished', error);
+      Alert.alert(
+        'Could not save',
+        `Your sets did save, but marking the session finished failed — try again.\n\n${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return;
+    }
     setSessionFinished(true);
-    // Idempotent — a no-op once today's planned_sessions row is already gone (or never existed).
-    deletePlannedSessionForDate(todayISO());
-    const unrated = getUnratedVoiceCommandsForDate(todayISO());
-    if (unrated.length > 0) {
-      setFeedbackLogs(unrated);
+
+    // Best-effort cleanup — never let a failure here hide that the save above succeeded.
+    try {
+      // Idempotent — a no-op once today's planned_sessions row is already gone (or never existed).
+      deletePlannedSessionForDate(todayISO());
+      const unrated = getUnratedVoiceCommandsForDate(todayISO());
+      if (unrated.length > 0) {
+        setFeedbackLogs(unrated);
+      }
+    } catch (error) {
+      console.error('Post-save cleanup failed', error);
     }
   }
 
