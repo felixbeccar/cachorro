@@ -5,6 +5,8 @@ import { useFocusEffect } from 'expo-router';
 
 import { ExerciseCard } from './ExerciseCard';
 import { ExercisePickerModal } from './ExercisePickerModal';
+import { SaveTemplateModal } from './SaveTemplateModal';
+import { SessionCompleteOverlay } from './SessionCompleteOverlay';
 import { SessionReportCard } from './SessionReportCard';
 import { SessionSetup } from './SessionSetup';
 import { VoiceCommandBar } from './VoiceCommandBar';
@@ -12,16 +14,20 @@ import { VoiceFeedbackModal } from './VoiceFeedbackModal';
 import { VoiceLogModal } from './VoiceLogModal';
 import { getExerciseById } from '../src/data/exercises';
 import {
+  createRoutineTemplate,
   createSession,
   deletePlannedSessionForDate,
+  deleteRoutineTemplate,
   finishSession,
   getExerciseStats,
   getLastSessionExerciseIds,
   getPlannedSession,
   getPreviousExerciseLog,
+  getRoutineTemplate,
   getSessionDetail,
   getSessionForDate,
   getUnratedVoiceCommandsForDate,
+  listRoutineTemplates,
   replaceSessionExercises,
   startSession,
 } from '../src/db/queries';
@@ -37,6 +43,7 @@ import {
   MuscleGroup,
   PreviousExerciseLog,
   RoutinePick,
+  RoutineTemplateSummary,
   SetEntry,
   VoiceCommandLogRow,
 } from '../src/types';
@@ -131,12 +138,18 @@ export function WorkoutMode() {
   // A Plan-tab routine already queued for today — offered as a shortcut on the setup screen
   // rather than auto-loading, so the checkbox screen is always reachable (see applyBuiltRoutine).
   const [plannedPicks, setPlannedPicks] = useState<RoutinePick[] | null>(null);
+  // User-named saved routines (e.g. "Full core"), offered on the setup screen.
+  const [routineTemplates, setRoutineTemplates] = useState<RoutineTemplateSummary[]>([]);
+  const [saveTemplateVisible, setSaveTemplateVisible] = useState(false);
+  // Shown once, right when a session first flips to finished — not on later "Save changes" edits.
+  const [showCelebration, setShowCelebration] = useState(false);
 
   const loadToday = useCallback(() => {
     const freshStats = getExerciseStats();
     setStats(freshStats);
     setTemplateDate(null);
     setPickerTarget(null);
+    setRoutineTemplates(listRoutineTemplates());
 
     const existing = getSessionForDate(todayISO());
     if (existing) {
@@ -397,6 +410,47 @@ export function WorkoutMode() {
     applyBuiltRoutine(plannedPicks, null);
   }
 
+  function handleUseTemplate(templateId: number) {
+    const template = getRoutineTemplate(templateId);
+    if (!template) return;
+    const freshStats = getExerciseStats();
+    const picks: RoutinePick[] = template.exerciseIds
+      .map((id) => getExerciseById(id))
+      .filter((e): e is Exercise => !!e)
+      .map((exercise) => ({
+        exercise,
+        isNew: !freshStats[exercise.id] || freshStats[exercise.id].timesDone === 0,
+        group: exercise.muscleGroups[0],
+      }));
+    applyBuiltRoutine(picks, null);
+  }
+
+  function handleDeleteTemplate(templateId: number, name: string) {
+    Alert.alert('Delete template', `Delete "${name}"? This can't be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          deleteRoutineTemplate(templateId);
+          setRoutineTemplates((prev) => prev.filter((t) => t.id !== templateId));
+        },
+      },
+    ]);
+  }
+
+  function handleSaveAsTemplate(name: string, exerciseIds: string[]) {
+    try {
+      createRoutineTemplate(name, exerciseIds);
+    } catch (error) {
+      console.error('Failed to save template', error);
+      Alert.alert('Could not save template', error instanceof Error ? error.message : String(error));
+      return;
+    }
+    setRoutineTemplates(listRoutineTemplates());
+    setSaveTemplateVisible(false);
+  }
+
   function closeVoiceModal() {
     setVoiceModalVisible(false);
     setPendingVoiceText(undefined);
@@ -486,6 +540,7 @@ export function WorkoutMode() {
   }
 
   function handleSave() {
+    const firstFinish = !sessionFinished;
     let id = sessionId;
     const nowISO = new Date().toISOString();
     try {
@@ -513,6 +568,7 @@ export function WorkoutMode() {
       return;
     }
     setSessionFinished(true);
+    if (firstFinish) setShowCelebration(true);
 
     // Best-effort cleanup — never let a failure here hide that the save above succeeded.
     try {
@@ -544,6 +600,9 @@ export function WorkoutMode() {
           onManageApiKey={handleManageApiKey}
           plannedCount={plannedPicks?.length}
           onUsePlanned={plannedPicks ? handleUsePlannedSession : undefined}
+          templates={routineTemplates}
+          onUseTemplate={handleUseTemplate}
+          onDeleteTemplate={handleDeleteTemplate}
         />
         <VoiceLogModal
           visible={voiceModalVisible}
@@ -636,6 +695,11 @@ export function WorkoutMode() {
         <Text style={styles.addExerciseButtonText}>Add exercise</Text>
       </Pressable>
 
+      <Pressable style={styles.saveTemplateButton} onPress={() => setSaveTemplateVisible(true)}>
+        <Ionicons name="bookmark-outline" size={16} color={colors.primary} />
+        <Text style={styles.saveTemplateButtonText}>Save as template</Text>
+      </Pressable>
+
       <Pressable style={styles.primaryButton} onPress={handleSave}>
         <Text style={styles.primaryButtonText}>{sessionFinished ? 'Save changes' : 'Finish workout'}</Text>
       </Pressable>
@@ -645,6 +709,20 @@ export function WorkoutMode() {
         excludeIds={routine.map((p) => p.exercise.id)}
         onSelect={handleSelectFromPicker}
         onClose={() => setPickerTarget(null)}
+      />
+
+      <SaveTemplateModal
+        visible={saveTemplateVisible}
+        initialExercises={routine.map((p) => p.exercise)}
+        onClose={() => setSaveTemplateVisible(false)}
+        onSave={handleSaveAsTemplate}
+      />
+
+      <SessionCompleteOverlay
+        visible={showCelebration}
+        exerciseCount={routine.length}
+        minutes={sessionStartedAt != null ? Math.round((now - sessionStartedAt) / 60000) : null}
+        onDismiss={() => setShowCelebration(false)}
       />
 
       <VoiceLogModal
@@ -782,6 +860,19 @@ const styles = StyleSheet.create({
   addExerciseButtonText: {
     color: colors.primary,
     fontSize: 14,
+    fontWeight: '600',
+  },
+  saveTemplateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  saveTemplateButtonText: {
+    color: colors.primary,
+    fontSize: 13,
     fontWeight: '600',
   },
   primaryButton: {

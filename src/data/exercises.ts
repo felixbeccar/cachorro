@@ -57,6 +57,9 @@ export const EXERCISES: Exercise[] = [
   { id: 'overhead-tricep-extension', name: 'Overhead Tricep Extension', muscleGroups: ['arms'], equipment: 'Dumbbell', defaultSets: 3, defaultReps: '10-12' },
   { id: 'close-grip-bench', name: 'Close-Grip Bench Press', muscleGroups: ['arms', 'chest'], equipment: 'Barbell', defaultSets: 3, defaultReps: '8-10' },
 
+  // Cardio
+  { id: 'indoor-bike', name: 'Indoor Bike', muscleGroups: ['legs'], equipment: 'Stationary bike', defaultSets: 1, defaultReps: '10 min', manualOnly: true },
+
   // Cooldown
   { id: 'stretching', name: 'Stretching', muscleGroups: ['legs', 'back'], equipment: 'Bodyweight', defaultSets: 1, defaultReps: '10-15 min', manualOnly: true },
 

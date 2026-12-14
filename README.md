@@ -116,6 +116,10 @@ Every generated or replayed session opens with 2 exercises from a fixed rehab/mo
 
 On the Today tab — first load of the day, tapping Regenerate, or any voice command that reshapes the session — there's a ~40% chance (see `src/logic/sessionTemplates.ts`) it suggests a whole past session instead of building one from scratch, if a good match exists: a finished session with 4+ exercises, most of them actually logged with real weights/reps (not just checked off), whose estimated length is close to what you're asking for (default ~42 min, or your stated duration), and that doesn't touch a muscle group you've excluded. It'll never replay the exact session you just did. When it happens, the subtitle under "Today's session" says which day it's repeating; editing the routine (add/remove/swap/voice-log an exercise) clears that label since it's no longer exactly that session. This is intentionally simple — no ML, just "was this a real, complete session close to what you're asking for" — and only wired into Today for now; Plan tab's upcoming-day suggestions still generate fresh every time.
 
+### Saved routine templates
+
+Separate from the automatic replay above, you can explicitly save a session's exercise list as a named, reusable template (e.g. "Full core") via **Save as template** on the Today tab — it opens a modal pre-filled with the current routine where you can add/remove exercises and name it before saving (`routine_templates` / `routine_template_exercises` tables, `src/db/queries.ts`). Saved templates show up on the Today setup screen under "Your templates"; tapping one builds today's session from it, a trash icon deletes it. This only stores the exercise list, not weights/reps/sets from that day.
+
 ### Exercise demo photos
 
 Most exercises show a start/finish demo photo (`src/data/exerciseImages.ts` maps exercise id → two `require()`d JPGs in `assets/exercises/`), sourced from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), a public-domain (Unlicense) exercise dataset — no scraping, no licensing risk. 48 of 63 exercises have one as of this writing; the rest (mostly the osteopath rehab bank — things like clamshells, bird-dog, and Cossack stretch just aren't in that dataset) have no close match and go without a photo. To add one: drop `<id>-0.jpg` and `<id>-1.jpg` (~480px wide) into `assets/exercises/` and add a line to `EXERCISE_IMAGES`.
@@ -123,6 +127,10 @@ Most exercises show a start/finish demo photo (`src/data/exerciseImages.ts` maps
 ### Muscle diagrams
 
 The front/back body outlines (Today tab's session report, Plan tab's last/next comparison) come from [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter) (MIT), an SVG anatomical body component. `components/BodyDiagram.tsx` maps the app's 7 muscle groups (`chest`, `back`, `shoulders`, `legs`, `glutes`, `core`, `arms`) onto its finer-grained slugs (e.g. `legs` → quadriceps/hamstring/calves/adductors/tibialis) and colors them via the same `colorOf` logic as before. It only depends on `react-native-svg`, already in the project, so it ships over OTA with no native rebuild.
+
+### Session complete celebration
+
+Finishing a session for the first time (not later "Save changes" edits) shows a confetti + congratulations overlay (`components/SessionCompleteOverlay.tsx`, via [react-native-confetti-cannon](https://github.com/VincentCATILLON/react-native-confetti-cannon), MIT, zero dependencies) — the small "Saved" pill alone was easy to miss, which made a successful save look like nothing had happened.
 
 ### Moving to a new phone
 

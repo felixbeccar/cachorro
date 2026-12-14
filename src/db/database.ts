@@ -75,11 +75,27 @@ export function initDatabase() {
       value TEXT NOT NULL
     );
 
+    -- User-named, reusable routines (e.g. "Full core") saved from a session you liked — distinct
+    -- from the automatic "replay a good past session" logic in src/logic/sessionTemplates.ts.
+    CREATE TABLE IF NOT EXISTS routine_templates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS routine_template_exercises (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      routine_template_id INTEGER NOT NULL,
+      exercise_id TEXT NOT NULL,
+      order_index INTEGER NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_session_exercises_session ON session_exercises(session_id);
     CREATE INDEX IF NOT EXISTS idx_session_exercises_exercise ON session_exercises(exercise_id);
     CREATE INDEX IF NOT EXISTS idx_sets_session_exercise ON sets(session_exercise_id);
     CREATE INDEX IF NOT EXISTS idx_planned_session_exercises_session ON planned_session_exercises(planned_session_id);
     CREATE INDEX IF NOT EXISTS idx_voice_command_logs_date ON voice_command_logs(session_date);
+    CREATE INDEX IF NOT EXISTS idx_routine_template_exercises_template ON routine_template_exercises(routine_template_id);
   `);
 
   // Migration for databases created before the `effort` column existed.

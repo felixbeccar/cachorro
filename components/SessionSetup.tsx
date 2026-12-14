@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { DurationSlider } from './DurationSlider';
 import { VoiceCommandBar } from './VoiceCommandBar';
 import { colors, radius, spacing } from '../src/theme';
-import { MUSCLE_GROUP_LABEL, MuscleGroup } from '../src/types';
+import { MUSCLE_GROUP_LABEL, MuscleGroup, RoutineTemplateSummary } from '../src/types';
 
 // Glutes isn't its own checkbox — it rides along with Legs (see excludeGroupsFromSelection below,
 // matching the same pairing rule the voice command already applies).
@@ -21,6 +21,9 @@ interface Props {
   /** Exercise count of a routine already queued for today from the Plan tab, if any. */
   plannedCount?: number;
   onUsePlanned?: () => void;
+  templates?: RoutineTemplateSummary[];
+  onUseTemplate?: (templateId: number) => void;
+  onDeleteTemplate?: (templateId: number, name: string) => void;
 }
 
 function greeting(): string {
@@ -37,6 +40,9 @@ export function SessionSetup({
   onManageApiKey,
   plannedCount,
   onUsePlanned,
+  templates,
+  onUseTemplate,
+  onDeleteTemplate,
 }: Props) {
   const [selected, setSelected] = useState<Set<MuscleGroup>>(new Set());
   const [targetMinutes, setTargetMinutes] = useState(DEFAULT_MINUTES);
@@ -65,6 +71,28 @@ export function SessionSetup({
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.primary} />
         </Pressable>
+      )}
+
+      {templates != null && templates.length > 0 && (
+        <View style={styles.templatesSection}>
+          <Text style={styles.templatesHeading}>Your templates</Text>
+          {templates.map((t) => (
+            <View key={t.id} style={styles.templateRow}>
+              <Pressable style={styles.templateRowMain} onPress={() => onUseTemplate?.(t.id)}>
+                <Ionicons name="bookmark" size={16} color={colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.templateName}>{t.name}</Text>
+                  <Text style={styles.templateSubtitle}>
+                    {t.exerciseCount} exercise{t.exerciseCount === 1 ? '' : 's'}
+                  </Text>
+                </View>
+              </Pressable>
+              <Pressable onPress={() => onDeleteTemplate?.(t.id, t.name)} hitSlop={10}>
+                <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
       )}
 
       <View style={styles.grid}>
@@ -169,6 +197,44 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 12,
     marginTop: 2,
+  },
+  templatesSection: {
+    marginBottom: spacing.xl,
+  },
+  templatesHeading: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    marginBottom: spacing.sm,
+  },
+  templateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  templateRowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  templateName: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  templateSubtitle: {
+    color: colors.textMuted,
+    fontSize: 12,
+    marginTop: 1,
   },
   grid: {
     flexDirection: 'row',

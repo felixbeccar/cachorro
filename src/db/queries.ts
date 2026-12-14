@@ -5,6 +5,8 @@ import {
   ExerciseStat,
   PlannedSession,
   PreviousExerciseLog,
+  RoutineTemplate,
+  RoutineTemplateSummary,
   ScheduleActivity,
   SessionRow,
   VoiceCommandFeedback,
@@ -313,6 +315,52 @@ export function deletePlannedSessionForDate(dateISO: string) {
   getDb().withTransactionSync(() => {
     getDb().runSync('DELETE FROM planned_session_exercises WHERE planned_session_id = ?', [row.id]);
     getDb().runSync('DELETE FROM planned_sessions WHERE id = ?', [row.id]);
+  });
+}
+
+export function listRoutineTemplates(): RoutineTemplateSummary[] {
+  const rows = getDb().getAllSync<{ id: number; name: string; created_at: string; exercise_count: number }>(
+    `SELECT t.id, t.name, t.created_at, COUNT(te.id) AS exercise_count
+     FROM routine_templates t
+     LEFT JOIN routine_template_exercises te ON te.routine_template_id = t.id
+     GROUP BY t.id
+     ORDER BY t.id DESC`
+  );
+  return rows.map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, exerciseCount: r.exercise_count }));
+}
+
+export function getRoutineTemplate(id: number): RoutineTemplate | null {
+  const row = getDb().getFirstSync<{ id: number; name: string; created_at: string }>(
+    'SELECT id, name, created_at FROM routine_templates WHERE id = ?',
+    [id]
+  );
+  if (!row) return null;
+  const exercises = getDb().getAllSync<{ exercise_id: string }>(
+    'SELECT exercise_id FROM routine_template_exercises WHERE routine_template_id = ? ORDER BY order_index ASC',
+    [id]
+  );
+  return { id: row.id, name: row.name, createdAt: row.created_at, exerciseIds: exercises.map((e) => e.exercise_id) };
+}
+
+export function createRoutineTemplate(name: string, exerciseIds: string[]): number {
+  const result = getDb().runSync('INSERT INTO routine_templates (name, created_at) VALUES (?, ?)', [
+    name,
+    new Date().toISOString(),
+  ]);
+  const templateId = result.lastInsertRowId;
+  exerciseIds.forEach((exerciseId, index) => {
+    getDb().runSync(
+      'INSERT INTO routine_template_exercises (routine_template_id, exercise_id, order_index) VALUES (?, ?, ?)',
+      [templateId, exerciseId, index]
+    );
+  });
+  return templateId;
+}
+
+export function deleteRoutineTemplate(id: number) {
+  getDb().withTransactionSync(() => {
+    getDb().runSync('DELETE FROM routine_template_exercises WHERE routine_template_id = ?', [id]);
+    getDb().runSync('DELETE FROM routine_templates WHERE id = ?', [id]);
   });
 }
 

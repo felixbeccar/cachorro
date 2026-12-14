@@ -113,6 +113,22 @@ export interface PlannedSession {
   exercises: PlannedSessionExercise[];
 }
 
+/** A user-named, reusable routine saved from a session (e.g. "Full core") — picked deliberately
+ * from the Today setup screen, as opposed to the automatic past-session replay logic. */
+export interface RoutineTemplateSummary {
+  id: number;
+  name: string;
+  createdAt: string;
+  exerciseCount: number;
+}
+
+export interface RoutineTemplate {
+  id: number;
+  name: string;
+  createdAt: string;
+  exerciseIds: string[];
+}
+
 export type VoiceCommandIntent = 'log_sets' | 'adjust_routine' | 'unclear';
 export type VoiceCommandFeedback = 'up' | 'down';
 
