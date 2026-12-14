@@ -24,6 +24,9 @@ interface Props {
   templates?: RoutineTemplateSummary[];
   onUseTemplate?: (templateId: number) => void;
   onDeleteTemplate?: (templateId: number, name: string) => void;
+  /** Present only when today already has a session in progress elsewhere — lets you back out
+   * of "start another session" without losing it. */
+  onCancel?: () => void;
 }
 
 function greeting(): string {
@@ -43,6 +46,7 @@ export function SessionSetup({
   templates,
   onUseTemplate,
   onDeleteTemplate,
+  onCancel,
 }: Props) {
   const [selected, setSelected] = useState<Set<MuscleGroup>>(new Set());
   const [targetMinutes, setTargetMinutes] = useState(DEFAULT_MINUTES);
@@ -58,6 +62,12 @@ export function SessionSetup({
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {onCancel && (
+        <Pressable style={styles.cancelLink} onPress={onCancel} hitSlop={10}>
+          <Ionicons name="chevron-back" size={16} color={colors.textMuted} />
+          <Text style={styles.cancelLinkText}>Back to today's session</Text>
+        </Pressable>
+      )}
       <Image source={require('../assets/images/icon.png')} style={styles.logo} />
       <Text style={styles.greeting}>{greeting()}, Felix</Text>
       <Text style={styles.question}>What do you want to train today?</Text>
@@ -152,6 +162,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.lg,
     paddingBottom: spacing.xl * 2,
+  },
+  cancelLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 2,
+    marginBottom: spacing.md,
+  },
+  cancelLinkText: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '600',
   },
   logo: {
     width: 56,

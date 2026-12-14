@@ -143,6 +143,9 @@ export function WorkoutMode() {
   const [saveTemplateVisible, setSaveTemplateVisible] = useState(false);
   // Shown once, right when a session first flips to finished — not on later "Save changes" edits.
   const [showCelebration, setShowCelebration] = useState(false);
+  // True only when the setup screen was reached via "Start another session" with today's existing
+  // session still sitting in the DB untouched — lets the setup screen offer a way back to it.
+  const [hasOtherSessionToday, setHasOtherSessionToday] = useState(false);
 
   /** Clears the live state down to the blank "what do you want to train" screen for today. */
   const goToSetupForToday = useCallback((freshStats: Record<string, ExerciseStat>) => {
@@ -213,6 +216,7 @@ export function WorkoutMode() {
 
     // Nothing started yet — always ask what to train. If the Plan tab already queued something,
     // it's offered as a shortcut on the setup screen rather than silently taking over.
+    setHasOtherSessionToday(false);
     goToSetupForToday(freshStats);
   }, [goToSetupForToday]);
 
@@ -224,6 +228,7 @@ export function WorkoutMode() {
     setTemplateDate(null);
     setPickerTarget(null);
     setRoutineTemplates(listRoutineTemplates());
+    setHasOtherSessionToday(true);
     goToSetupForToday(freshStats);
   }
 
@@ -620,6 +625,7 @@ export function WorkoutMode() {
           templates={routineTemplates}
           onUseTemplate={handleUseTemplate}
           onDeleteTemplate={handleDeleteTemplate}
+          onCancel={hasOtherSessionToday ? loadToday : undefined}
         />
         <VoiceLogModal
           visible={voiceModalVisible}
