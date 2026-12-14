@@ -10,6 +10,7 @@ export const EXERCISE_IMAGES: Record<string, [any, any]> = {
   'cable-crunch': [require('../../assets/exercises/cable-crunch-0.jpg'), require('../../assets/exercises/cable-crunch-1.jpg')],
   'cable-kickback': [require('../../assets/exercises/cable-kickback-0.jpg'), require('../../assets/exercises/cable-kickback-1.jpg')],
   'calf-raise': [require('../../assets/exercises/calf-raise-0.jpg'), require('../../assets/exercises/calf-raise-1.jpg')],
+  'captains-chair-knee-raise': [require('../../assets/exercises/captains-chair-knee-raise-0.jpg'), require('../../assets/exercises/captains-chair-knee-raise-1.jpg')],
   'chest-fly': [require('../../assets/exercises/chest-fly-0.jpg'), require('../../assets/exercises/chest-fly-1.jpg')],
   'close-grip-bench': [require('../../assets/exercises/close-grip-bench-0.jpg'), require('../../assets/exercises/close-grip-bench-1.jpg')],
   'db-shoulder-press': [require('../../assets/exercises/db-shoulder-press-0.jpg'), require('../../assets/exercises/db-shoulder-press-1.jpg')],

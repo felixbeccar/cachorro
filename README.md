@@ -127,7 +127,7 @@ A plank hold or a steady-state cardio block doesn't have a weight or a rep count
 
 ### Exercise demo photos
 
-Most exercises show a start/finish demo photo (`src/data/exerciseImages.ts` maps exercise id → two `require()`d JPGs in `assets/exercises/`), sourced from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), a public-domain (Unlicense) exercise dataset — no scraping, no licensing risk. 49 of 65 exercises have one as of this writing; the rest (mostly the osteopath rehab bank — things like clamshells, bird-dog, and Cossack stretch just aren't in that dataset) have no close match and go without a photo. To add one: drop `<id>-0.jpg` and `<id>-1.jpg` (~480px wide) into `assets/exercises/` and add a line to `EXERCISE_IMAGES`.
+Most exercises show a start/finish demo photo (`src/data/exerciseImages.ts` maps exercise id → two `require()`d JPGs in `assets/exercises/`), sourced from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), a public-domain (Unlicense) exercise dataset — no scraping, no licensing risk. 50 of 65 exercises have one as of this writing; the rest (mostly the osteopath rehab bank — things like clamshells, bird-dog, and Cossack stretch just aren't in that dataset) have no close match and go without a photo. To add one: drop `<id>-0.jpg` and `<id>-1.jpg` (~480px wide) into `assets/exercises/` and add a line to `EXERCISE_IMAGES`.
 
 ### Muscle diagrams
 
