@@ -127,7 +127,12 @@ A plank hold or a steady-state cardio block doesn't have a weight or a rep count
 
 ### Exercise demo photos
 
-Most exercises show a start/finish demo photo (`src/data/exerciseImages.ts` maps exercise id → two `require()`d JPGs in `assets/exercises/`), sourced from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), a public-domain (Unlicense) exercise dataset — no scraping, no licensing risk. 50 of 65 exercises have one as of this writing; the rest (mostly the osteopath rehab bank — things like clamshells, bird-dog, and Cossack stretch just aren't in that dataset) have no close match and go without a photo. To add one: drop `<id>-0.jpg` and `<id>-1.jpg` (~480px wide) into `assets/exercises/` and add a line to `EXERCISE_IMAGES`.
+Most exercises show a start/finish demo photo (`src/data/exerciseImages.ts` maps exercise id → two `require()`d JPGs in `assets/exercises/`), from two openly licensed sources — no scraping, no licensing risk:
+
+- [free-exercise-db](https://github.com/yuhonas/free-exercise-db), public-domain (Unlicense) stock photos. Most of the catalog.
+- [Workout Guide](https://github.com/bryllim/workout-guide) by [Bryl Lim](https://bryllim.com), CC BY‑SA 4.0 line illustrations (pose artwork originally from [Everkinetic](https://github.com/everkinetic/data), also CC BY‑SA 4.0) — used for a handful of the osteopath rehab exercises that have no real photo anywhere reachable (clamshell variants, bird-dog, Cossack stretch), rasterized to 480×320 JPGs with `cairosvg`/ImageMagick onto the app's card background color. Attribution recorded here per the license: illustrations © Bryl Lim, adapted from Everkinetic, both CC BY‑SA 4.0.
+
+54 of 65 exercises have one as of this writing; the rest (mostly more osteopath rehab moves whose exact names — Crook Lying Breathing, Seated Windshield Wipers, Figure-4 Piriformis Stretch, Hip 90/90 Transitions — don't match anything in either dataset, plus Indoor Bike, whose only dataset matches are a recumbent bike and an air/fan bike, both visually wrong) have no close match and go without a photo rather than a misleading one. To add one: drop `<id>-0.jpg` and `<id>-1.jpg` (~480px wide) into `assets/exercises/` and add a line to `EXERCISE_IMAGES`.
 
 ### Muscle diagrams
 
