@@ -70,16 +70,24 @@ function formatElapsed(ms: number): string {
 }
 
 function makeDefaultSets(count: number): SetEntry[] {
-  return Array.from({ length: count }, (_, i) => ({ setIndex: i, weightKg: null, reps: null }));
+  return Array.from({ length: count }, (_, i) => ({ setIndex: i, weightKg: null, reps: null, durationSec: null }));
 }
 
 /** Pads a resumed session's logged sets back out to at least the exercise's usual set count. */
-function hydrateSets(exercise: Exercise, logged: { setIndex: number; weightKg: number | null; reps: number | null }[]): SetEntry[] {
+function hydrateSets(
+  exercise: Exercise,
+  logged: { setIndex: number; weightKg: number | null; reps: number | null; durationSec: number | null }[]
+): SetEntry[] {
   const count = Math.max(exercise.defaultSets, ...logged.map((s) => s.setIndex + 1), 1);
   const byIndex = new Map(logged.map((s) => [s.setIndex, s]));
   return Array.from({ length: count }, (_, i) => {
     const existing = byIndex.get(i);
-    return { setIndex: i, weightKg: existing?.weightKg ?? null, reps: existing?.reps ?? null };
+    return {
+      setIndex: i,
+      weightKg: existing?.weightKg ?? null,
+      reps: existing?.reps ?? null,
+      durationSec: existing?.durationSec ?? null,
+    };
   });
 }
 
@@ -353,7 +361,7 @@ export function WorkoutMode() {
     });
   }
 
-  function handleChangeSet(exerciseId: string, setIndex: number, field: 'weightKg' | 'reps', value: string) {
+  function handleChangeSet(exerciseId: string, setIndex: number, field: 'weightKg' | 'reps' | 'durationSec', value: string) {
     setSetsByExercise((prev) => {
       const next = { ...prev };
       const sets = [...(next[exerciseId] ?? [])];
@@ -367,7 +375,7 @@ export function WorkoutMode() {
     setSetsByExercise((prev) => {
       const next = { ...prev };
       const sets = [...(next[exerciseId] ?? [])];
-      sets.push({ setIndex: sets.length, weightKg: null, reps: null });
+      sets.push({ setIndex: sets.length, weightKg: null, reps: null, durationSec: null });
       next[exerciseId] = sets;
       return next;
     });
@@ -402,7 +410,12 @@ export function WorkoutMode() {
     setSetsByExercise((prev) => {
       const next = { ...prev };
       for (const entry of entries) {
-        next[entry.exercise.id] = entry.sets.map((s, i) => ({ setIndex: i, weightKg: s.weightKg, reps: s.reps }));
+        next[entry.exercise.id] = entry.sets.map((s, i) => ({
+          setIndex: i,
+          weightKg: s.weightKg,
+          reps: s.reps,
+          durationSec: null,
+        }));
       }
       return next;
     });

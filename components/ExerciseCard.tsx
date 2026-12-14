@@ -15,7 +15,21 @@ function formatShortDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-function summarizePreviousSets(sets: { weightKg: number | null; reps: number | null }[]): string {
+function formatDuration(totalSec: number): string {
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
+}
+
+function summarizePreviousSets(
+  sets: { weightKg: number | null; reps: number | null; durationSec: number | null }[],
+  isDuration: boolean
+): string {
+  if (isDuration) {
+    const logged = sets.filter((s) => s.durationSec != null);
+    if (logged.length === 0) return 'no sets logged';
+    return logged.map((s) => formatDuration(s.durationSec as number)).join(', ');
+  }
   const logged = sets.filter((s) => s.weightKg != null || s.reps != null);
   if (logged.length === 0) return 'no sets logged';
   const first = logged[0];
@@ -64,6 +78,71 @@ function NumericField({ value, onChangeValue, keyboardType, style }: NumericFiel
   );
 }
 
+interface DurationFieldProps {
+  valueSec: number | null;
+  onChangeTotalSeconds: (value: string) => void;
+}
+
+/** Splits a total-seconds value into minutes/seconds text inputs, merging back to total seconds
+ * on every change — mirrors NumericField's "keep what you typed while focused" approach. */
+function DurationField({ valueSec, onChangeTotalSeconds }: DurationFieldProps) {
+  const toParts = (v: number | null) => ({
+    min: v != null ? String(Math.floor(v / 60)) : '',
+    sec: v != null ? String(v % 60) : '',
+  });
+  const [parts, setParts] = useState(toParts(valueSec));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setParts(toParts(valueSec));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valueSec, focused]);
+
+  function emit(min: string, sec: string) {
+    if (min.trim() === '' && sec.trim() === '') {
+      onChangeTotalSeconds('');
+      return;
+    }
+    const m = Number(min.trim() === '' ? '0' : min);
+    const s = Number(sec.trim() === '' ? '0' : sec);
+    if (!Number.isFinite(m) || !Number.isFinite(s)) return;
+    onChangeTotalSeconds(String(m * 60 + s));
+  }
+
+  return (
+    <View style={styles.durationGroup}>
+      <TextInput
+        style={styles.durationInput}
+        keyboardType="number-pad"
+        placeholder="0"
+        placeholderTextColor={colors.textMuted}
+        value={parts.min}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChangeText={(v) => {
+          setParts((p) => ({ ...p, min: v }));
+          emit(v, parts.sec);
+        }}
+      />
+      <Text style={styles.durationUnit}>min</Text>
+      <TextInput
+        style={styles.durationInput}
+        keyboardType="number-pad"
+        placeholder="0"
+        placeholderTextColor={colors.textMuted}
+        value={parts.sec}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChangeText={(v) => {
+          setParts((p) => ({ ...p, sec: v }));
+          emit(parts.min, v);
+        }}
+      />
+      <Text style={styles.durationUnit}>sec</Text>
+    </View>
+  );
+}
+
 interface Props {
   exercise: Exercise;
   isNew: boolean;
@@ -71,7 +150,7 @@ interface Props {
   done: boolean;
   previousLog: PreviousExerciseLog | null;
   effort: EffortLevel | null;
-  onChangeSet: (setIndex: number, field: 'weightKg' | 'reps', value: string) => void;
+  onChangeSet: (setIndex: number, field: 'weightKg' | 'reps' | 'durationSec', value: string) => void;
   onAddSet: () => void;
   onToggleDone: () => void;
   onChangeExercise: () => void;
@@ -104,6 +183,7 @@ export function ExerciseCard({
   const [expanded, setExpanded] = useState(true);
   const [frame, setFrame] = useState<0 | 1>(0);
   const demoImages = EXERCISE_IMAGES[exercise.id];
+  const isDuration = exercise.logType === 'duration';
 
   return (
     <View style={[styles.card, done && styles.cardDone]}>
@@ -146,7 +226,7 @@ export function ExerciseCard({
           </Text>
           {previousLog && (
             <Text style={styles.previousText}>
-              Previous: {formatShortDate(previousLog.date)} · {summarizePreviousSets(previousLog.sets)}
+              Previous: {formatShortDate(previousLog.date)} · {summarizePreviousSets(previousLog.sets, isDuration)}
               {previousLog.effort ? ` · Effort: ${EFFORT_LABEL[previousLog.effort]}` : ''}
             </Text>
           )}
@@ -176,24 +256,39 @@ export function ExerciseCard({
           )}
           <View style={styles.setHeaderRow}>
             <Text style={[styles.setHeaderCell, { flex: 0.6 }]}>Set</Text>
-            <Text style={styles.setHeaderCell}>Weight (kg)</Text>
-            <Text style={styles.setHeaderCell}>Reps</Text>
+            {isDuration ? (
+              <Text style={styles.setHeaderCell}>Duration</Text>
+            ) : (
+              <>
+                <Text style={styles.setHeaderCell}>Weight (kg)</Text>
+                <Text style={styles.setHeaderCell}>Reps</Text>
+              </>
+            )}
           </View>
           {sets.map((set, i) => (
             <View style={styles.setRow} key={i}>
               <Text style={[styles.setIndex, { flex: 0.6 }]}>{i + 1}</Text>
-              <NumericField
-                style={styles.input}
-                keyboardType="decimal-pad"
-                value={set.weightKg}
-                onChangeValue={(v) => onChangeSet(i, 'weightKg', v)}
-              />
-              <NumericField
-                style={styles.input}
-                keyboardType="number-pad"
-                value={set.reps}
-                onChangeValue={(v) => onChangeSet(i, 'reps', v)}
-              />
+              {isDuration ? (
+                <DurationField
+                  valueSec={set.durationSec}
+                  onChangeTotalSeconds={(v) => onChangeSet(i, 'durationSec', v)}
+                />
+              ) : (
+                <>
+                  <NumericField
+                    style={styles.input}
+                    keyboardType="decimal-pad"
+                    value={set.weightKg}
+                    onChangeValue={(v) => onChangeSet(i, 'weightKg', v)}
+                  />
+                  <NumericField
+                    style={styles.input}
+                    keyboardType="number-pad"
+                    value={set.reps}
+                    onChangeValue={(v) => onChangeSet(i, 'reps', v)}
+                  />
+                </>
+              )}
             </View>
           ))}
 
@@ -379,6 +474,28 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: spacing.sm,
     fontSize: 14,
+  },
+  durationGroup: {
+    flex: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  durationInput: {
+    flex: 1,
+    backgroundColor: colors.cardAlt,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    color: colors.text,
+    paddingVertical: 8,
+    paddingHorizontal: spacing.sm,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  durationUnit: {
+    color: colors.textMuted,
+    fontSize: 12,
   },
   effortRow: {
     flexDirection: 'row',

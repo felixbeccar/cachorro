@@ -33,6 +33,9 @@ export interface Exercise {
   // logic (always paired with manualOnly) — instead 1-2 of these get prepended to every
   // generated/replayed session, rotating by novelty, regardless of which muscle groups it covers.
   rehabStart?: boolean;
+  // 'duration' exercises (a plank hold, a steady-state cardio block) log a single minutes:seconds
+  // time per set instead of weight/reps. Defaults to weight/reps when absent.
+  logType?: 'duration';
 }
 
 export interface Stretch {
@@ -59,6 +62,7 @@ export interface SetEntry {
   setIndex: number;
   weightKg: number | null;
   reps: number | null;
+  durationSec: number | null;
 }
 
 export interface SessionRow {
@@ -83,7 +87,7 @@ export const EFFORT_LABEL: Record<EffortLevel, string> = {
 
 export interface PreviousExerciseLog {
   date: string;
-  sets: { weightKg: number | null; reps: number | null }[];
+  sets: { weightKg: number | null; reps: number | null; durationSec: number | null }[];
   effort: EffortLevel | null;
 }
 
@@ -114,7 +118,7 @@ export interface PlannedSession {
 }
 
 /** A user-named, reusable routine saved from a session (e.g. "Full core") — picked deliberately
- * from the Today setup screen, as opposed to the automatic past-session replay logic. */
+ * from the Workout tab's setup screen, as opposed to the automatic past-session replay logic. */
 export interface RoutineTemplateSummary {
   id: number;
   name: string;

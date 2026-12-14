@@ -54,13 +54,19 @@ function buildSessionLines(sinceISO: string): SessionForReport[] {
       date: s.date,
       exercises: detail.map((d) => {
         const exercise = getExerciseById(d.exerciseId);
-        const loggedSets = d.sets.filter((set) => set.weightKg != null || set.reps != null);
+        const isDuration = exercise?.logType === 'duration';
+        const loggedSets = d.sets.filter((set) =>
+          isDuration ? set.durationSec != null : set.weightKg != null || set.reps != null
+        );
         return {
           name: exercise?.name ?? d.exerciseId,
           muscleGroups: exercise?.muscleGroups ?? [],
           sets:
-            loggedSets.map((set) => `${set.weightKg ?? '-'}kg x ${set.reps ?? '-'}`).join(', ') ||
-            'no sets logged',
+            loggedSets
+              .map((set) =>
+                isDuration ? `${set.durationSec}s` : `${set.weightKg ?? '-'}kg x ${set.reps ?? '-'}`
+              )
+              .join(', ') || 'no sets logged',
           effort: d.effort,
         };
       }),

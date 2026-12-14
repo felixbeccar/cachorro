@@ -4,24 +4,32 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
 import { ImportDataModal } from '../../components/ImportDataModal';
+import { SaveTemplateModal } from '../../components/SaveTemplateModal';
 import { VoiceLogModal } from '../../components/VoiceLogModal';
 import { WeeklyScheduleEditor } from '../../components/WeeklyScheduleEditor';
+import { getExerciseById } from '../../src/data/exercises';
 import {
+  createRoutineTemplate,
   deleteRoutineTemplate,
   getAllVoiceCommandLogs,
+  getRoutineTemplate,
   getWeeklySchedule,
   listRoutineTemplates,
   setDaySchedule,
+  updateRoutineTemplate,
 } from '../../src/db/queries';
 import { exportAllData } from '../../src/logic/dataTransfer';
 import { colors, radius, spacing } from '../../src/theme';
-import { RoutineTemplateSummary, ScheduleActivity, WeeklySchedule } from '../../src/types';
+import { Exercise, RoutineTemplateSummary, ScheduleActivity, WeeklySchedule } from '../../src/types';
 
 export default function SettingsScreen() {
   const [schedule, setSchedule] = useState<WeeklySchedule>({});
   const [templates, setTemplates] = useState<RoutineTemplateSummary[]>([]);
   const [importModalVisible, setImportModalVisible] = useState(false);
   const [voiceModalVisible, setVoiceModalVisible] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<{ id: number; name: string; exercises: Exercise[] } | null>(
+    null
+  );
 
   const load = useCallback(() => {
     setSchedule(getWeeklySchedule());
@@ -47,6 +55,37 @@ export default function SettingsScreen() {
         },
       },
     ]);
+  }
+
+  function handleEditTemplate(templateId: number) {
+    const template = getRoutineTemplate(templateId);
+    if (!template) return;
+    const exercises = template.exerciseIds.map((id) => getExerciseById(id)).filter((e): e is Exercise => !!e);
+    setEditingTemplate({ id: templateId, name: template.name, exercises });
+  }
+
+  function handleSaveEditedTemplate(name: string, exerciseIds: string[]) {
+    if (!editingTemplate) return;
+    updateRoutineTemplate(editingTemplate.id, name, exerciseIds);
+    setTemplates(listRoutineTemplates());
+    setEditingTemplate(null);
+  }
+
+  function handleDuplicateTemplate(templateId: number, name: string) {
+    const template = getRoutineTemplate(templateId);
+    if (!template) return;
+    Alert.prompt(
+      'Duplicate template',
+      'Name for the copy',
+      (newName) => {
+        const trimmed = (newName ?? '').trim();
+        if (trimmed === '') return;
+        createRoutineTemplate(trimmed, template.exerciseIds);
+        setTemplates(listRoutineTemplates());
+      },
+      'plain-text',
+      `${name} copy`
+    );
   }
 
   async function handleExportData() {
@@ -111,6 +150,12 @@ export default function SettingsScreen() {
                 {t.exerciseCount} exercise{t.exerciseCount === 1 ? '' : 's'}
               </Text>
             </View>
+            <Pressable onPress={() => handleEditTemplate(t.id)} hitSlop={10}>
+              <Ionicons name="pencil-outline" size={18} color={colors.textMuted} />
+            </Pressable>
+            <Pressable onPress={() => handleDuplicateTemplate(t.id, t.name)} hitSlop={10}>
+              <Ionicons name="copy-outline" size={18} color={colors.textMuted} />
+            </Pressable>
             <Pressable onPress={() => handleDeleteTemplate(t.id, t.name)} hitSlop={10}>
               <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
             </Pressable>
@@ -153,6 +198,16 @@ export default function SettingsScreen() {
         onClose={() => setVoiceModalVisible(false)}
         onApplyLog={() => {}}
         onAdjustRoutine={() => {}}
+      />
+
+      <SaveTemplateModal
+        visible={editingTemplate != null}
+        initialExercises={editingTemplate?.exercises ?? []}
+        initialName={editingTemplate?.name ?? ''}
+        title="Edit template"
+        saveButtonLabel="Save changes"
+        onClose={() => setEditingTemplate(null)}
+        onSave={handleSaveEditedTemplate}
       />
     </ScrollView>
   );

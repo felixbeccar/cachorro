@@ -41,7 +41,8 @@ export const EXERCISES: Exercise[] = [
   { id: 'single-leg-glute-bridge', name: 'Single-Leg Glute Bridge', muscleGroups: ['glutes', 'core'], equipment: 'Bodyweight', defaultSets: 3, defaultReps: '10-15 / leg' },
 
   // Core
-  { id: 'plank', name: 'Plank', muscleGroups: ['core'], equipment: 'Bodyweight', defaultSets: 3, defaultReps: '30-60 sec' },
+  { id: 'plank', name: 'Plank', muscleGroups: ['core'], equipment: 'Bodyweight', defaultSets: 3, defaultReps: '30-60 sec', logType: 'duration' },
+  { id: 'side-plank', name: 'Side Plank', muscleGroups: ['core'], equipment: 'Bodyweight', defaultSets: 2, defaultReps: '30-45 sec / side', logType: 'duration' },
   { id: 'high-plank-arm-reach', name: 'High Plank with Arm Reach', muscleGroups: ['core', 'shoulders'], equipment: 'Bodyweight', defaultSets: 3, defaultReps: '8-12 / side' },
   { id: 'hanging-leg-raise', name: 'Hanging Leg Raise', muscleGroups: ['core'], equipment: 'Pull-up bar', defaultSets: 3, defaultReps: '8-15' },
   { id: 'cable-crunch', name: 'Cable Crunch', muscleGroups: ['core'], equipment: 'Cable', defaultSets: 3, defaultReps: '12-15' },
@@ -58,7 +59,7 @@ export const EXERCISES: Exercise[] = [
   { id: 'close-grip-bench', name: 'Close-Grip Bench Press', muscleGroups: ['arms', 'chest'], equipment: 'Barbell', defaultSets: 3, defaultReps: '8-10' },
 
   // Cardio
-  { id: 'indoor-bike', name: 'Indoor Bike', muscleGroups: ['legs'], equipment: 'Stationary bike', defaultSets: 1, defaultReps: '10 min', manualOnly: true },
+  { id: 'indoor-bike', name: 'Indoor Bike', muscleGroups: ['legs'], equipment: 'Stationary bike', defaultSets: 1, defaultReps: '10 min', manualOnly: true, logType: 'duration' },
 
   // Cooldown
   { id: 'stretching', name: 'Stretching', muscleGroups: ['legs', 'back'], equipment: 'Bodyweight', defaultSets: 1, defaultReps: '10-15 min', manualOnly: true },

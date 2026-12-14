@@ -30,7 +30,9 @@ export function buildSessionTemplates(): SessionTemplate[] {
     const detail = getSessionDetail(session.id);
     if (detail.length < 4) continue;
 
-    const substantive = detail.filter((d) => d.sets.some((s) => s.weightKg != null || s.reps != null));
+    const substantive = detail.filter((d) =>
+      d.sets.some((s) => s.weightKg != null || s.reps != null || s.durationSec != null)
+    );
     if (substantive.length / detail.length < 0.7) continue;
 
     const exerciseIds: string[] = [];

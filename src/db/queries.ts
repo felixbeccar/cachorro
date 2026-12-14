@@ -56,7 +56,7 @@ export function addSessionExercise(
 export interface SessionExerciseWrite {
   exerciseId: string;
   effort: EffortLevel | null;
-  sets: { weightKg: number | null; reps: number | null }[];
+  sets: { weightKg: number | null; reps: number | null; durationSec: number | null }[];
 }
 
 /**
@@ -78,10 +78,10 @@ export function replaceSessionExercises(sessionId: number, exercises: SessionExe
       );
       const sessionExerciseId = result.lastInsertRowId;
       ex.sets.forEach((set, setIndex) => {
-        if (set.weightKg != null || set.reps != null) {
+        if (set.weightKg != null || set.reps != null || set.durationSec != null) {
           getDb().runSync(
-            'INSERT INTO sets (session_exercise_id, set_index, weight_kg, reps) VALUES (?, ?, ?, ?)',
-            [sessionExerciseId, setIndex, set.weightKg, set.reps]
+            'INSERT INTO sets (session_exercise_id, set_index, weight_kg, reps, duration_seconds) VALUES (?, ?, ?, ?, ?)',
+            [sessionExerciseId, setIndex, set.weightKg, set.reps, set.durationSec]
           );
         }
       });
@@ -93,18 +93,24 @@ export function upsertSet(
   sessionExerciseId: number,
   setIndex: number,
   weightKg: number | null,
-  reps: number | null
+  reps: number | null,
+  durationSec: number | null
 ) {
   const existing = getDb().getFirstSync<{ id: number }>(
     'SELECT id FROM sets WHERE session_exercise_id = ? AND set_index = ?',
     [sessionExerciseId, setIndex]
   );
   if (existing) {
-    getDb().runSync('UPDATE sets SET weight_kg = ?, reps = ? WHERE id = ?', [weightKg, reps, existing.id]);
+    getDb().runSync('UPDATE sets SET weight_kg = ?, reps = ?, duration_seconds = ? WHERE id = ?', [
+      weightKg,
+      reps,
+      durationSec,
+      existing.id,
+    ]);
   } else {
     getDb().runSync(
-      'INSERT INTO sets (session_exercise_id, set_index, weight_kg, reps) VALUES (?, ?, ?, ?)',
-      [sessionExerciseId, setIndex, weightKg, reps]
+      'INSERT INTO sets (session_exercise_id, set_index, weight_kg, reps, duration_seconds) VALUES (?, ?, ?, ?, ?)',
+      [sessionExerciseId, setIndex, weightKg, reps, durationSec]
     );
   }
 }
@@ -157,7 +163,7 @@ export interface SessionExerciseDetail {
   sessionExerciseId: number;
   exerciseId: string;
   effort: EffortLevel | null;
-  sets: { setIndex: number; weightKg: number | null; reps: number | null }[];
+  sets: { setIndex: number; weightKg: number | null; reps: number | null; durationSec: number | null }[];
 }
 
 export function getSessionDetail(sessionId: number): SessionExerciseDetail[] {
@@ -167,11 +173,11 @@ export function getSessionDetail(sessionId: number): SessionExerciseDetail[] {
   );
   return exRows.map((ex) => {
     const sets = getDb()
-      .getAllSync<{ set_index: number; weight_kg: number | null; reps: number | null }>(
-        'SELECT set_index, weight_kg, reps FROM sets WHERE session_exercise_id = ? ORDER BY set_index ASC',
+      .getAllSync<{ set_index: number; weight_kg: number | null; reps: number | null; duration_seconds: number | null }>(
+        'SELECT set_index, weight_kg, reps, duration_seconds FROM sets WHERE session_exercise_id = ? ORDER BY set_index ASC',
         [ex.id]
       )
-      .map((s) => ({ setIndex: s.set_index, weightKg: s.weight_kg, reps: s.reps }));
+      .map((s) => ({ setIndex: s.set_index, weightKg: s.weight_kg, reps: s.reps, durationSec: s.duration_seconds }));
     return {
       sessionExerciseId: ex.id,
       exerciseId: ex.exercise_id,
@@ -196,11 +202,11 @@ export function getPreviousExerciseLog(exerciseId: string): PreviousExerciseLog 
   );
   if (!row) return null;
   const sets = getDb()
-    .getAllSync<{ weight_kg: number | null; reps: number | null }>(
-      'SELECT weight_kg, reps FROM sets WHERE session_exercise_id = ? ORDER BY set_index ASC',
+    .getAllSync<{ weight_kg: number | null; reps: number | null; duration_seconds: number | null }>(
+      'SELECT weight_kg, reps, duration_seconds FROM sets WHERE session_exercise_id = ? ORDER BY set_index ASC',
       [row.session_exercise_id]
     )
-    .map((s) => ({ weightKg: s.weight_kg, reps: s.reps }));
+    .map((s) => ({ weightKg: s.weight_kg, reps: s.reps, durationSec: s.duration_seconds }));
   return { date: row.date, sets, effort: (row.effort as EffortLevel | null) ?? null };
 }
 
@@ -361,6 +367,20 @@ export function deleteRoutineTemplate(id: number) {
   getDb().withTransactionSync(() => {
     getDb().runSync('DELETE FROM routine_template_exercises WHERE routine_template_id = ?', [id]);
     getDb().runSync('DELETE FROM routine_templates WHERE id = ?', [id]);
+  });
+}
+
+/** Renames a template and wholesale-replaces its exercise list — used to edit one in place. */
+export function updateRoutineTemplate(id: number, name: string, exerciseIds: string[]) {
+  getDb().withTransactionSync(() => {
+    getDb().runSync('UPDATE routine_templates SET name = ? WHERE id = ?', [name, id]);
+    getDb().runSync('DELETE FROM routine_template_exercises WHERE routine_template_id = ?', [id]);
+    exerciseIds.forEach((exerciseId, index) => {
+      getDb().runSync(
+        'INSERT INTO routine_template_exercises (routine_template_id, exercise_id, order_index) VALUES (?, ?, ?)',
+        [id, exerciseId, index]
+      );
+    });
   });
 }
 

@@ -112,6 +112,14 @@ export function initDatabase() {
     // Column already exists.
   }
 
+  // Migration for databases created before the `duration_seconds` column existed — timed
+  // exercises (Plank, Indoor Bike) log a duration instead of weight/reps.
+  try {
+    database.execSync('ALTER TABLE sets ADD COLUMN duration_seconds REAL');
+  } catch {
+    // Column already exists.
+  }
+
   // Seed the weekly schedule once: gym Mon/Wed, padel Tue/Sun, pilates Fri, rest otherwise.
   const scheduleCount = database.getFirstSync<{ count: number }>(
     'SELECT COUNT(*) as count FROM weekly_schedule'

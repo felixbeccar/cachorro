@@ -119,11 +119,15 @@ On the Workout tab — first load of the day, tapping Regenerate, or any voice c
 
 ### Saved routine templates
 
-Separate from the automatic replay above, you can explicitly save a session's exercise list as a named, reusable template (e.g. "Full core") via **Save as template** on the Workout tab — it opens a modal pre-filled with the current routine where you can add/remove exercises and name it before saving (`routine_templates` / `routine_template_exercises` tables, `src/db/queries.ts`). Saved templates show up on the Workout tab's setup screen under "Your templates" (one tap to use), and are listed with a delete option on the Settings tab. This only stores the exercise list, not weights/reps/sets from that day.
+Separate from the automatic replay above, you can explicitly save a session's exercise list as a named, reusable template (e.g. "Full core") via **Save as template** on the Workout tab — it opens a modal pre-filled with the current routine where you can add/remove exercises and name it before saving (`routine_templates` / `routine_template_exercises` tables, `src/db/queries.ts`). Saved templates show up on the Workout tab's setup screen under "Your templates" (one tap to use). On the Settings tab they're also editable (pencil icon — rename and/or change the exercise list in place) and duplicable (copy icon — prompts for a name, keeps the original untouched). This only stores the exercise list, not weights/reps/sets from that day.
+
+### Timed exercises
+
+A plank hold or a steady-state cardio block doesn't have a weight or a rep count — `logType: 'duration'` on an `Exercise` (currently Plank, Side Plank, Indoor Bike) switches its set rows from Weight/Reps inputs to a single minutes:seconds duration field, stored as `duration_seconds` on `sets`. Everything that reads sets (previous-log recall, the AI summary, the "was this session substantive" check for replay templates) treats a logged duration the same as a logged weight/rep for "did you actually do this." Voice-logging a set still only understands weight/reps, so report a timed set manually for now.
 
 ### Exercise demo photos
 
-Most exercises show a start/finish demo photo (`src/data/exerciseImages.ts` maps exercise id → two `require()`d JPGs in `assets/exercises/`), sourced from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), a public-domain (Unlicense) exercise dataset — no scraping, no licensing risk. 48 of 63 exercises have one as of this writing; the rest (mostly the osteopath rehab bank — things like clamshells, bird-dog, and Cossack stretch just aren't in that dataset) have no close match and go without a photo. To add one: drop `<id>-0.jpg` and `<id>-1.jpg` (~480px wide) into `assets/exercises/` and add a line to `EXERCISE_IMAGES`.
+Most exercises show a start/finish demo photo (`src/data/exerciseImages.ts` maps exercise id → two `require()`d JPGs in `assets/exercises/`), sourced from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), a public-domain (Unlicense) exercise dataset — no scraping, no licensing risk. 49 of 65 exercises have one as of this writing; the rest (mostly the osteopath rehab bank — things like clamshells, bird-dog, and Cossack stretch just aren't in that dataset) have no close match and go without a photo. To add one: drop `<id>-0.jpg` and `<id>-1.jpg` (~480px wide) into `assets/exercises/` and add a line to `EXERCISE_IMAGES`.
 
 ### Muscle diagrams
 

@@ -14,6 +14,7 @@ const EXPORT_VERSION = 1;
 interface ExportedSet {
   weightKg: number | null;
   reps: number | null;
+  durationSec: number | null;
 }
 
 interface ExportedExercise {
@@ -50,7 +51,7 @@ export function exportAllData(): string {
       exercises: detail.map((d) => ({
         exerciseId: d.exerciseId,
         effort: d.effort,
-        sets: d.sets.map((set) => ({ weightKg: set.weightKg, reps: set.reps })),
+        sets: d.sets.map((set) => ({ weightKg: set.weightKg, reps: set.reps, durationSec: set.durationSec })),
       })),
     };
   });

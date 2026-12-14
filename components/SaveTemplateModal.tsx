@@ -9,19 +9,30 @@ import { Exercise } from '../src/types';
 interface Props {
   visible: boolean;
   initialExercises: Exercise[];
+  initialName?: string;
+  title?: string;
+  saveButtonLabel?: string;
   onClose: () => void;
   onSave: (name: string, exerciseIds: string[]) => void;
 }
 
-export function SaveTemplateModal({ visible, initialExercises, onClose, onSave }: Props) {
-  const [name, setName] = useState('');
+export function SaveTemplateModal({
+  visible,
+  initialExercises,
+  initialName = '',
+  title = 'Save as template',
+  saveButtonLabel = 'Save template',
+  onClose,
+  onSave,
+}: Props) {
+  const [name, setName] = useState(initialName);
   const [exercises, setExercises] = useState<Exercise[]>(initialExercises);
   const [pickerVisible, setPickerVisible] = useState(false);
 
-  // Reset to today's routine each time the modal opens, not on every parent re-render.
+  // Reset to the given routine/name each time the modal opens, not on every parent re-render.
   useEffect(() => {
     if (visible) {
-      setName('');
+      setName(initialName);
       setExercises(initialExercises);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -42,7 +53,7 @@ export function SaveTemplateModal({ visible, initialExercises, onClose, onSave }
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Save as template</Text>
+          <Text style={styles.title}>{title}</Text>
           <Pressable onPress={onClose} hitSlop={10}>
             <Ionicons name="close" size={26} color={colors.text} />
           </Pressable>
@@ -74,7 +85,7 @@ export function SaveTemplateModal({ visible, initialExercises, onClose, onSave }
         </ScrollView>
 
         <Pressable style={[styles.saveButton, !canSave && styles.saveButtonDisabled]} onPress={handleSave} disabled={!canSave}>
-          <Text style={styles.saveButtonText}>Save template</Text>
+          <Text style={styles.saveButtonText}>{saveButtonLabel}</Text>
         </Pressable>
       </View>
 

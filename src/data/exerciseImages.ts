@@ -45,6 +45,7 @@ export const EXERCISE_IMAGES: Record<string, [any, any]> = {
   'russian-twist': [require('../../assets/exercises/russian-twist-0.jpg'), require('../../assets/exercises/russian-twist-1.jpg')],
   'seated-cable-row': [require('../../assets/exercises/seated-cable-row-0.jpg'), require('../../assets/exercises/seated-cable-row-1.jpg')],
   'seated-calf-raise': [require('../../assets/exercises/seated-calf-raise-0.jpg'), require('../../assets/exercises/seated-calf-raise-1.jpg')],
+  'side-plank': [require('../../assets/exercises/side-plank-0.jpg'), require('../../assets/exercises/side-plank-1.jpg')],
   'single-leg-glute-bridge': [require('../../assets/exercises/single-leg-glute-bridge-0.jpg'), require('../../assets/exercises/single-leg-glute-bridge-1.jpg')],
   'standing-leg-curl-cable': [require('../../assets/exercises/standing-leg-curl-cable-0.jpg'), require('../../assets/exercises/standing-leg-curl-cable-1.jpg')],
   'tricep-pushdown': [require('../../assets/exercises/tricep-pushdown-0.jpg'), require('../../assets/exercises/tricep-pushdown-1.jpg')],
