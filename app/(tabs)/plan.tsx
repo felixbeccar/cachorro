@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 import { BodyDiagram } from '../../components/BodyDiagram';
 import { ExercisePickerModal } from '../../components/ExercisePickerModal';
 import { SessionReportCard } from '../../components/SessionReportCard';
 import { SessionTimeline } from '../../components/SessionTimeline';
-import { WeeklyScheduleEditor } from '../../components/WeeklyScheduleEditor';
 import { getExerciseById } from '../../src/data/exercises';
 import {
   createPlannedSession,
@@ -17,7 +17,6 @@ import {
   getSessionDetail,
   getWeeklySchedule,
   listSessions,
-  setDaySchedule,
   setPlannedSessionExercises,
 } from '../../src/db/queries';
 import { generateRoutine } from '../../src/logic/routineGenerator';
@@ -31,7 +30,6 @@ import {
   MuscleGroup,
   PlannedSession,
   SCHEDULE_ACTIVITY_LABEL,
-  ScheduleActivity,
   WeeklySchedule,
 } from '../../src/types';
 
@@ -61,6 +59,7 @@ function muscleGroupsFor(exerciseIds: string[]): MuscleGroup[] {
 }
 
 export default function PlanScreen() {
+  const router = useRouter();
   const [schedule, setSchedule] = useState<WeeklySchedule>({});
   const [plannedByDate, setPlannedByDate] = useState<Record<string, PlannedSession>>({});
   const [doneGymDates, setDoneGymDates] = useState<Set<string>>(new Set());
@@ -74,10 +73,12 @@ export default function PlanScreen() {
     const freshStats: Record<string, ExerciseStat> = getExerciseStats();
     const finishedSessions = listSessions();
     const finishedDates = new Set(finishedSessions.map((s) => s.date));
-    // listSessions() is most-recent-first, so an earlier same-day duplicate would win here —
-    // fine in practice since a day only ever has one finished session.
+    // listSessions() is most-recent-first, and a day can now hold more than one finished session
+    // ("Start another session today") — keep the first (most recent) one seen per date.
     const sessionIdByDate: Record<string, number> = {};
-    for (const s of finishedSessions) sessionIdByDate[s.date] = s.id;
+    for (const s of finishedSessions) {
+      if (!(s.date in sessionIdByDate)) sessionIdByDate[s.date] = s.id;
+    }
     const weekDates = getNextWeekDates();
 
     const planned: Record<string, PlannedSession> = {};
@@ -116,11 +117,6 @@ export default function PlanScreen() {
       loadWeek();
     }, [loadWeek])
   );
-
-  function handleChangeDaySchedule(dayOfWeek: number, activity: ScheduleActivity) {
-    setDaySchedule(dayOfWeek, activity);
-    loadWeek();
-  }
 
   function updatePlanned(date: string, updater: (exerciseIds: string[]) => string[]) {
     setPlannedByDate((prev) => {
@@ -172,10 +168,7 @@ export default function PlanScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.title}>Plan</Text>
-
-      <Text style={styles.sectionTitle}>Weekly schedule</Text>
-      <Text style={styles.sectionCaption}>Tap a day to cycle Gym → Padel → Pilates → Rest</Text>
-      <WeeklyScheduleEditor schedule={schedule} onChangeDay={handleChangeDaySchedule} />
+      <Text style={styles.subtitle}>What's coming up this week</Text>
 
       <Text style={styles.sectionTitle}>Muscles worked</Text>
       <View style={styles.card}>
@@ -186,19 +179,26 @@ export default function PlanScreen() {
       {weekDates.map((date) => {
         const activity = activityForDate(schedule, date);
         const label = formatDayLabel(date);
+        const isToday = date === todayISO();
 
         if (activity === 'gym' && doneGymDates.has(date)) {
           const sessionId = finishedSessionIdByDate[date];
           const detail = sessionId != null ? getSessionDetail(sessionId) : [];
           const exercises = detail.map((d) => getExerciseById(d.exerciseId)).filter((e): e is Exercise => !!e);
           return (
-            <View key={date} style={styles.sessionCard}>
+            <View key={date} style={[styles.sessionCard, isToday && styles.todayCard]}>
               <View style={styles.sessionHeaderRow}>
                 <Text style={[styles.sessionLabel, styles.sessionLabelInRow]}>{label}</Text>
                 <Text style={styles.simpleRowDone}>Done</Text>
               </View>
               {exercises.length > 0 && (
                 <SessionReportCard exercises={exercises} effort={estimateSessionEffort(detail.map((d) => d.effort))} />
+              )}
+              {isToday && (
+                <Pressable style={styles.openWorkoutButton} onPress={() => router.push('/')}>
+                  <Text style={styles.openWorkoutButtonText}>Open in Workout</Text>
+                  <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+                </Pressable>
               )}
             </View>
           );
@@ -218,7 +218,7 @@ export default function PlanScreen() {
             previousEfforts.push(log?.effort);
           }
           return (
-            <View key={date} style={styles.sessionCard}>
+            <View key={date} style={[styles.sessionCard, isToday && styles.todayCard]}>
               <Text style={styles.sessionLabel}>{label}</Text>
               <SessionReportCard exercises={exercises} effort={estimateSessionEffort(previousEfforts)} />
               <SessionTimeline
@@ -231,12 +231,18 @@ export default function PlanScreen() {
                 onMoveDown={(index) => handleMove(date, index, 1)}
                 onAdd={() => setPickerTarget({ date, index: 'add' })}
               />
+              {isToday && (
+                <Pressable style={styles.openWorkoutButton} onPress={() => router.push('/')}>
+                  <Text style={styles.openWorkoutButtonText}>Start in Workout</Text>
+                  <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+                </Pressable>
+              )}
             </View>
           );
         }
 
         return (
-          <View key={date} style={styles.simpleRow}>
+          <View key={date} style={[styles.simpleRow, isToday && styles.todayCard]}>
             <Text style={styles.simpleRowLabel}>
               {label} — {SCHEDULE_ACTIVITY_LABEL[activity]}
             </Text>
@@ -268,7 +274,27 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 22,
     fontWeight: '800',
+  },
+  subtitle: {
+    color: colors.textMuted,
+    fontSize: 13,
+    marginTop: 2,
     marginBottom: spacing.lg,
+  },
+  todayCard: {
+    borderColor: colors.primary,
+  },
+  openWorkoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    marginTop: spacing.sm,
+  },
+  openWorkoutButtonText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '700',
   },
   sectionTitle: {
     color: colors.text,

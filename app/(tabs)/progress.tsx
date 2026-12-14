@@ -1,17 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
 import { GymIntelligenceCard } from '../../components/GymIntelligenceCard';
-import { ImportDataModal } from '../../components/ImportDataModal';
 import { MuscleBalanceChart } from '../../components/MuscleBalanceChart';
 import { ProgressChart } from '../../components/ProgressChart';
 import { getExerciseById } from '../../src/data/exercises';
 import {
   deleteSession,
   getAllSessionDates,
-  getAllVoiceCommandLogs,
   getExerciseHistory,
   getExerciseIdsSince,
   getLoggedExerciseIds,
@@ -20,7 +18,7 @@ import {
   getTotalVolumeSince,
   listSessions,
 } from '../../src/db/queries';
-import { exportAllData } from '../../src/logic/dataTransfer';
+import { fetchRecentWorkouts, HealthWorkout, initHealthKit, isHealthKitLinked } from '../../src/health/healthkit';
 import { computeMuscleGroupCounts, computeWeeklyStreak, daysAgoISO } from '../../src/logic/stats';
 import { colors, radius, spacing } from '../../src/theme';
 import { EFFORT_LABEL, ExerciseHistoryPoint, MuscleGroup, SessionRow } from '../../src/types';
@@ -41,7 +39,10 @@ export default function ProgressScreen() {
   const [volumeInWindow, setVolumeInWindow] = useState(0);
   const [weeklyStreak, setWeeklyStreak] = useState(0);
   const [muscleGroupCounts, setMuscleGroupCounts] = useState<Record<MuscleGroup, number> | null>(null);
-  const [importModalVisible, setImportModalVisible] = useState(false);
+  const [healthStatus, setHealthStatus] = useState<'idle' | 'requesting' | 'ready' | 'error'>('idle');
+  const [healthWorkouts, setHealthWorkouts] = useState<HealthWorkout[]>([]);
+  const [healthError, setHealthError] = useState<string | null>(null);
+  const healthLinked = isHealthKitLinked();
 
   const reloadDashboard = useCallback(() => {
     const allSessions = listSessions();
@@ -67,6 +68,37 @@ export default function ProgressScreen() {
     }, [selectedExerciseId])
   );
 
+  const loadHealthWorkouts = useCallback(async () => {
+    try {
+      const results = await fetchRecentWorkouts(30);
+      setHealthWorkouts(results);
+      setHealthStatus('ready');
+    } catch (e: any) {
+      setHealthError(e?.message ?? 'Failed to load workouts');
+      setHealthStatus('error');
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (healthLinked && healthStatus === 'idle') {
+        // Permissions were likely already granted in a previous session; try loading directly.
+        loadHealthWorkouts();
+      }
+    }, [healthLinked, healthStatus, loadHealthWorkouts])
+  );
+
+  async function handleConnectHealth() {
+    setHealthStatus('requesting');
+    try {
+      await initHealthKit();
+      await loadHealthWorkouts();
+    } catch (e: any) {
+      setHealthError(e?.message ?? 'Could not connect to Apple Health');
+      setHealthStatus('error');
+    }
+  }
+
   const selectedExercise = useMemo(
     () => (selectedExerciseId ? getExerciseById(selectedExerciseId) : null),
     [selectedExerciseId]
@@ -91,40 +123,6 @@ export default function ProgressScreen() {
         },
       },
     ]);
-  }
-
-  async function handleExportData() {
-    const json = exportAllData();
-    try {
-      await Share.share({ message: json });
-    } catch {
-      // User cancelled the share sheet — nothing to do.
-    }
-  }
-
-  function handleImported() {
-    reloadDashboard();
-    if (selectedExerciseId) setHistory(getExerciseHistory(selectedExerciseId));
-    Alert.alert('Imported', "Your history from the old phone is here now.");
-  }
-
-  async function handleShareVoiceLog() {
-    const logs = getAllVoiceCommandLogs();
-    if (logs.length === 0) {
-      Alert.alert('No voice commands yet', "Use the voice command on Today's tab a few times first.");
-      return;
-    }
-    const lines = logs.map((log) => {
-      const rating = log.feedback === 'up' ? '👍' : log.feedback === 'down' ? '👎' : '—';
-      const note = log.feedbackNote ? ` (note: ${log.feedbackNote})` : '';
-      return `[${log.sessionDate}] "${log.transcript}" → ${log.intent}: ${log.resultSummary} ${rating}${note}`;
-    });
-    const message = `cachorro voice command log (${logs.length} entries)\n\n${lines.join('\n')}`;
-    try {
-      await Share.share({ message });
-    } catch {
-      // User cancelled the share sheet — nothing to do.
-    }
   }
 
   return (
@@ -194,26 +192,50 @@ export default function ProgressScreen() {
         </>
       )}
 
-      <Text style={styles.sectionTitle}>Voice command log</Text>
-      <Text style={styles.sectionCaption}>Every voice command you've used, with your 👍/👎 ratings — share it over to review and improve.</Text>
-      <Pressable style={styles.shareButton} onPress={handleShareVoiceLog}>
-        <Ionicons name="share-outline" size={16} color={colors.primary} />
-        <Text style={styles.shareButtonText}>Share voice command log</Text>
-      </Pressable>
-
-      <Text style={styles.sectionTitle}>Move to a new phone</Text>
-      <Text style={styles.sectionCaption}>
-        Everything lives only on this device — export your workout history here, then paste it into Import on
-        the new phone.
-      </Text>
-      <Pressable style={styles.shareButton} onPress={handleExportData}>
-        <Ionicons name="share-outline" size={16} color={colors.primary} />
-        <Text style={styles.shareButtonText}>Export all data</Text>
-      </Pressable>
-      <Pressable style={styles.shareButton} onPress={() => setImportModalVisible(true)}>
-        <Ionicons name="download-outline" size={16} color={colors.primary} />
-        <Text style={styles.shareButtonText}>Import data</Text>
-      </Pressable>
+      <Text style={styles.sectionTitle}>Other activity</Text>
+      <Text style={styles.sectionCaption}>Padel, runs, and anything else logged in Apple Health, last 30 days</Text>
+      {!healthLinked ? (
+        <Text style={styles.emptyText}>
+          {Platform.OS === 'ios'
+            ? 'HealthKit needs a custom dev-client build (not Expo Go). See the README for how to build it.'
+            : 'Apple Health is only available on iOS.'}
+        </Text>
+      ) : (
+        <>
+          {healthStatus === 'idle' && (
+            <Pressable style={styles.shareButton} onPress={handleConnectHealth}>
+              <Ionicons name="heart-outline" size={16} color={colors.primary} />
+              <Text style={styles.shareButtonText}>Connect Apple Health</Text>
+            </Pressable>
+          )}
+          {healthStatus === 'requesting' && <Text style={styles.emptyText}>Requesting access…</Text>}
+          {healthStatus === 'error' && (
+            <>
+              <Text style={styles.errorText}>{healthError}</Text>
+              <Pressable style={styles.shareButton} onPress={handleConnectHealth}>
+                <Text style={styles.shareButtonText}>Try again</Text>
+              </Pressable>
+            </>
+          )}
+          {healthStatus === 'ready' && healthWorkouts.length === 0 && (
+            <Text style={styles.emptyText}>No workouts found in Apple Health for the last 30 days.</Text>
+          )}
+          {healthStatus === 'ready' &&
+            healthWorkouts.map((w) => (
+              <View key={w.id} style={styles.sessionCard}>
+                <View style={styles.healthCardHeader}>
+                  <Text style={styles.sessionDate}>{w.activityName}</Text>
+                  <Text style={styles.healthDate}>{formatDate(w.start)}</Text>
+                </View>
+                <View style={styles.healthStatsRow}>
+                  <Text style={styles.sessionExerciseSets}>{w.durationMin} min</Text>
+                  {w.calories != null && <Text style={styles.sessionExerciseSets}>{Math.round(w.calories)} kcal</Text>}
+                  {w.distanceKm != null && <Text style={styles.sessionExerciseSets}>{w.distanceKm.toFixed(1)} km</Text>}
+                </View>
+              </View>
+            ))}
+        </>
+      )}
 
       <Text style={styles.sectionTitle}>Recent sessions</Text>
       {sessions.length === 0 ? (
@@ -239,12 +261,6 @@ export default function ProgressScreen() {
           );
         })
       )}
-
-      <ImportDataModal
-        visible={importModalVisible}
-        onClose={() => setImportModalVisible(false)}
-        onImported={handleImported}
-      />
     </ScrollView>
   );
 }
@@ -346,6 +362,24 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 14,
     fontWeight: '600',
+  },
+  errorText: {
+    color: colors.danger,
+    fontSize: 13,
+    marginBottom: spacing.sm,
+  },
+  healthCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  healthDate: {
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+  healthStatsRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: spacing.xs,
   },
   pickerRow: {
     marginBottom: spacing.sm,
