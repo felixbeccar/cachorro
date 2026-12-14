@@ -144,6 +144,33 @@ export function WorkoutMode() {
   // Shown once, right when a session first flips to finished — not on later "Save changes" edits.
   const [showCelebration, setShowCelebration] = useState(false);
 
+  /** Clears the live state down to the blank "what do you want to train" screen for today. */
+  const goToSetupForToday = useCallback((freshStats: Record<string, ExerciseStat>) => {
+    const planned = getPlannedSession(todayISO());
+    const plannedPicksForToday =
+      planned && planned.exercises.length > 0
+        ? planned.exercises
+            .map((pe) => getExerciseById(pe.exerciseId))
+            .filter((e): e is Exercise => !!e)
+            .map((exercise) => ({
+              exercise,
+              isNew: !freshStats[exercise.id] || freshStats[exercise.id].timesDone === 0,
+              group: exercise.muscleGroups[0],
+            }))
+        : null;
+    setPlannedPicks(plannedPicksForToday);
+
+    setRoutine([]);
+    setSetsByExercise({});
+    setDoneByExercise({});
+    setEffortByExercise({});
+    setSessionId(null);
+    setSessionStartedAt(null);
+    setSessionFinished(false);
+    setShowCelebration(false);
+    setPhase('setup');
+  }, []);
+
   const loadToday = useCallback(() => {
     const freshStats = getExerciseStats();
     setStats(freshStats);
@@ -184,31 +211,21 @@ export function WorkoutMode() {
       return;
     }
 
-    const planned = getPlannedSession(todayISO());
-    const plannedPicksForToday =
-      planned && planned.exercises.length > 0
-        ? planned.exercises
-            .map((pe) => getExerciseById(pe.exerciseId))
-            .filter((e): e is Exercise => !!e)
-            .map((exercise) => ({
-              exercise,
-              isNew: !freshStats[exercise.id] || freshStats[exercise.id].timesDone === 0,
-              group: exercise.muscleGroups[0],
-            }))
-        : null;
-    setPlannedPicks(plannedPicksForToday);
-
     // Nothing started yet — always ask what to train. If the Plan tab already queued something,
     // it's offered as a shortcut on the setup screen rather than silently taking over.
-    setRoutine([]);
-    setSetsByExercise({});
-    setDoneByExercise({});
-    setEffortByExercise({});
-    setSessionId(null);
-    setSessionStartedAt(null);
-    setSessionFinished(false);
-    setPhase('setup');
-  }, []);
+    goToSetupForToday(freshStats);
+  }, [goToSetupForToday]);
+
+  /** Lets you train again after already finishing a session today — otherwise there's no way back
+   * to the setup screen once today's session exists, even to pick a different saved template. */
+  function handleStartAnotherSession() {
+    const freshStats = getExerciseStats();
+    setStats(freshStats);
+    setTemplateDate(null);
+    setPickerTarget(null);
+    setRoutineTemplates(listRoutineTemplates());
+    goToSetupForToday(freshStats);
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -704,6 +721,12 @@ export function WorkoutMode() {
         <Text style={styles.primaryButtonText}>{sessionFinished ? 'Save changes' : 'Finish workout'}</Text>
       </Pressable>
 
+      {sessionFinished && (
+        <Pressable style={styles.startAnotherButton} onPress={handleStartAnotherSession}>
+          <Text style={styles.startAnotherButtonText}>Start another session today</Text>
+        </Pressable>
+      )}
+
       <ExercisePickerModal
         visible={pickerTarget !== null}
         excludeIds={routine.map((p) => p.exercise.id)}
@@ -886,5 +909,15 @@ const styles = StyleSheet.create({
     color: colors.bg,
     fontSize: 15,
     fontWeight: '700',
+  },
+  startAnotherButton: {
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+  },
+  startAnotherButtonText: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
 });
